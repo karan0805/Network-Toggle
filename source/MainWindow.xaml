@@ -214,8 +214,10 @@
     <StackPanel Grid.Row="4" VerticalAlignment="Center">
       <TextBlock x:Name="NoteText" Margin="4,0,4,8" FontSize="11.5" Foreground="#BFFFFFFF"
                  TextAlignment="Center" TextWrapping="Wrap"/>
-      <Button x:Name="RestoreButton" Style="{StaticResource PillButton}" HorizontalAlignment="Center"
-              Content="Restore Windows default"/>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+        <Button x:Name="RestoreButton" Style="{StaticResource PillButton}" Content="Restore Windows default"/>
+        <Button x:Name="UpdateButton" Style="{StaticResource PillButton}" Margin="8,0,0,0" Visibility="Collapsed"/>
+      </StackPanel>
     </StackPanel>
   </Grid>
 </Grid>

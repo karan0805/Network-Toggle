@@ -21,6 +21,8 @@ build.cmd
 | `source/MainWindow.cs` | Window behaviour |
 | `source/MainWindow.xaml` | Window layout and styling |
 | `source/Glass.cs` | Blur and rounded corners |
+| `source/TrayIcon.cs` | Notification area icon and its menu |
+| `source/Updates.cs` | Checks GitHub for a newer release |
 | `tests/NetworkTests.cs` | Tests for adapter detection and generated commands |
 
 ## Language version

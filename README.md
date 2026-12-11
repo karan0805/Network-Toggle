@@ -13,6 +13,8 @@ When a PC has more than one connection, such as Ethernet and Wi-Fi, Windows send
 - Shows live download, upload and link speed
 - Keeps your choice after a restart
 - Restores the Windows default with one click
+- Stays in the notification area, with a right-click menu
+- Checks GitHub for new versions
 
 ## Download
 
@@ -37,9 +39,15 @@ If Wi-Fi isn't connected, click its row to open the Windows Wi-Fi list and pick 
 
 To undo your choice, click **Restore Windows default**.
 
+Closing the window keeps Network Toggle running in the notification area, next to the clock. Click its icon to open the window again, or right-click it for **Check for updates** and **Exit**.
+
+## Updates
+
+Network Toggle checks GitHub for a newer release each time it starts, and whenever you choose **Check for updates**. When one is available, a notification and an **Update** button in the window open the download page. Download the new `.exe` and replace the old one.
+
 ## How it works
 
-Windows gives each connection a priority number called a metric, and the lowest number wins. The app sets the chosen connection to metric 1 and all the others to 50. These changes are saved in Windows, so they stay in place after you close the app. **Restore Windows default** turns automatic metrics back on.
+Windows gives each connection a priority number called a metric, and the lowest number wins. The app sets the chosen connection to metric 1 and all the others to 50. If the chosen connection has no IPv6, as is common with USB tethering, the other connections stop using their IPv6 routes too, so that IPv6 sites don't bypass your choice. The app sets IPv4 and IPv6 separately and saves both in Windows, so your choice stays in place after you close the app or restart. **Restore Windows default** turns automatic metrics back on.
 
 ## Good to know
 

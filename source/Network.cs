@@ -32,6 +32,8 @@ namespace NetworkToggle
         const int StandbyMetric = 50;
         const int MaxLinks = 5;
 
+        static readonly string[] PolicyStores = { "ActiveStore", "PersistentStore" };
+
         static readonly string[] SkippedAdapters = { "Virtual", "Bluetooth", "Hyper-V", "TAP", "VPN", "Loopback" };
         static readonly string[] PhoneAdapters = { "Apple Mobile Device", "iPhone", "Remote NDIS", "RNDIS", "Internet Sharing", "Tether", "Android" };
 
@@ -71,6 +73,14 @@ namespace NetworkToggle
                 && adapter.OperationalStatus == OperationalStatus.Up
                 && adapter.GetIPProperties().GatewayAddresses.Any(g =>
                     g.Address.AddressFamily == AddressFamily.InterNetwork && !g.Address.Equals(IPAddress.Any));
+        }
+
+        static bool HasIPv6Gateway(NetworkInterface adapter)
+        {
+            return adapter != null
+                && adapter.OperationalStatus == OperationalStatus.Up
+                && adapter.GetIPProperties().GatewayAddresses.Any(g =>
+                    g.Address.AddressFamily == AddressFamily.InterNetworkV6 && !g.Address.Equals(IPAddress.IPv6Any));
         }
 
         static Link ToLink(NetworkInterface adapter)
@@ -124,7 +134,7 @@ namespace NetworkToggle
         public static string Use(Link link)
         {
             List<string> others = ListedAliases().Where(alias => alias != link.Alias).ToList();
-            RunPowerShell(PriorityScript(link.Alias, others));
+            RunPowerShell(PriorityScript(link.Alias, others, HasIPv6Gateway(link.Adapter)));
             return WaitFor(() => ActiveId() == link.Id, 5) ? null : "Windows did not switch. Please try again.";
         }
 
@@ -151,12 +161,16 @@ namespace NetworkToggle
             return NetworkInterface.GetAllNetworkInterfaces().Where(IsListed).Select(n => n.Name);
         }
 
-        internal static string PriorityScript(string preferred, IEnumerable<string> others)
+        // Phones usually tether over IPv4 only. If the chosen connection has no IPv6 route,
+        // the others must drop theirs too, or IPv6 sites keep using the old connection.
+        internal static string PriorityScript(string preferred, IEnumerable<string> others, bool preferredHasIPv6)
         {
             StringBuilder script = new StringBuilder(SetMetric(preferred, PreferredMetric));
+            script.Append(UseIPv6DefaultRoute(preferred));
             foreach (string alias in others)
             {
                 script.Append(SetMetric(alias, StandbyMetric));
+                script.Append(preferredHasIPv6 ? UseIPv6DefaultRoute(alias) : DropIPv6DefaultRoute(alias));
             }
             return script.ToString();
         }
@@ -166,16 +180,42 @@ namespace NetworkToggle
             StringBuilder script = new StringBuilder();
             foreach (string alias in aliases)
             {
-                script.Append("Set-NetIPInterface -InterfaceAlias " + Quote(alias)
-                    + " -AutomaticMetric Enabled -ErrorAction SilentlyContinue;");
+                script.Append(SetInterface(alias, "IPv4", "-AutomaticMetric Enabled"));
+                script.Append(SetInterface(alias, "IPv6", "-AutomaticMetric Enabled"));
+                script.Append(UseIPv6DefaultRoute(alias));
             }
             return script.ToString();
         }
 
+        static string UseIPv6DefaultRoute(string alias)
+        {
+            return SetInterface(alias, "IPv6", "-IgnoreDefaultRoutes Disabled");
+        }
+
+        static string DropIPv6DefaultRoute(string alias)
+        {
+            return SetInterface(alias, "IPv6", "-IgnoreDefaultRoutes Enabled")
+                + "Remove-NetRoute -InterfaceAlias " + Quote(alias)
+                + " -DestinationPrefix '::/0' -Confirm:$false -ErrorAction SilentlyContinue;";
+        }
+
         static string SetMetric(string alias, int metric)
         {
-            return "Set-NetIPInterface -InterfaceAlias " + Quote(alias)
-                + " -AutomaticMetric Disabled -InterfaceMetric " + metric + " -ErrorAction SilentlyContinue;";
+            string settings = "-AutomaticMetric Disabled -InterfaceMetric " + metric;
+            return SetInterface(alias, "IPv4", settings) + SetInterface(alias, "IPv6", settings);
+        }
+
+        // Windows keeps the live and saved settings of each address family apart, and changing
+        // the live ones did not keep IPv6 across a restart, so every family and store is set on its own.
+        static string SetInterface(string alias, string family, string settings)
+        {
+            StringBuilder command = new StringBuilder();
+            foreach (string store in PolicyStores)
+            {
+                command.Append("Set-NetIPInterface -InterfaceAlias " + Quote(alias) + " -AddressFamily " + family
+                    + " -PolicyStore " + store + " " + settings + " -ErrorAction SilentlyContinue;");
+            }
+            return command.ToString();
         }
 
         static string Quote(string alias)

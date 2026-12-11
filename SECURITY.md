@@ -12,6 +12,8 @@ Only the latest release receives security fixes.
 
 ## What the app can access
 
-Network Toggle runs with administrator rights because Windows requires them to change network priorities. It only reads adapter details and changes interface metrics. It doesn't collect data or send anything over the internet.
+Network Toggle runs with administrator rights because Windows requires them to change network priorities. It only reads adapter details and changes interface metrics. It doesn't collect data.
+
+Its only internet request is the update check, which asks GitHub for the latest release when the app starts and when you choose **Check for updates**. Like any web request, it shows GitHub your IP address, but it sends no details about you or your PC.
 
 To find the connection in use, it asks Windows which route would reach `1.1.1.1`. This doesn't send any traffic to that address.

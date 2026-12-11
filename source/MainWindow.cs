@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Net.NetworkInformation;
@@ -61,6 +62,11 @@ namespace NetworkToggle
         string message;
         DateTime messageExpires = DateTime.MinValue;
         int refreshCount;
+        readonly Button updateButton;
+        readonly TrayIcon tray;
+        Version availableUpdate;
+        bool exiting;
+        bool trayHintShown;
 
         public MainWindow()
         {
@@ -104,10 +110,33 @@ namespace NetworkToggle
             Find<Button>("CloseButton").Click += delegate { Close(); };
             Find<Button>("MinimizeButton").Click += delegate { WindowState = WindowState.Minimized; };
             Find<Button>("RestoreButton").Click += delegate { RestoreDefaults(); };
+            updateButton = Find<Button>("UpdateButton");
+            updateButton.Click += delegate { Updates.OpenReleasesPage(); };
+
+            tray = new TrayIcon();
+            tray.OpenRequested += delegate { ShowFromTray(); };
+            tray.CheckForUpdatesRequested += delegate { CheckForUpdates(true); };
+            tray.ExitRequested += delegate { Exit(); };
+            tray.MessageClicked += delegate
+            {
+                if (availableUpdate != null) Updates.OpenReleasesPage();
+            };
 
             timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             timer.Tick += delegate { RefreshStatus(); };
-            Closed += delegate { timer.Stop(); };
+
+            // Closing the window keeps the app in the tray; only Exit in the tray menu quits.
+            Closing += delegate(object sender, CancelEventArgs e)
+            {
+                if (exiting) return;
+                e.Cancel = true;
+                HideToTray();
+            };
+            Closed += delegate
+            {
+                timer.Stop();
+                tray.Dispose();
+            };
 
             SourceInitialized += delegate
             {
@@ -120,6 +149,7 @@ namespace NetworkToggle
                 RefreshStatus();
                 timer.Start();
                 BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, Duration(260)));
+                CheckForUpdates(false);
             };
 
             SyncRows(Network.Links());
@@ -404,6 +434,50 @@ namespace NetworkToggle
             switching = false;
             ShowMessage("Windows is choosing the connection again.");
             RefreshStatus();
+        }
+
+        public void ShowFromTray()
+        {
+            Show();
+            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            Activate();
+            RefreshStatus();
+            timer.Start();
+        }
+
+        void HideToTray()
+        {
+            timer.Stop();
+            Hide();
+            if (trayHintShown) return;
+            trayHintShown = true;
+            tray.ShowMessage("Network Toggle is still running",
+                "Right-click its icon here to open it, check for updates or exit.");
+        }
+
+        void Exit()
+        {
+            exiting = true;
+            Close();
+        }
+
+        async void CheckForUpdates(bool userAsked)
+        {
+            UpdateCheck result = await Task.Run(() => Updates.Check());
+
+            if (result.Latest != null && Updates.IsNewer(result.Latest, Updates.Current))
+            {
+                availableUpdate = result.Latest;
+                string version = "v" + Updates.Display(availableUpdate);
+                updateButton.Content = "Update to " + version;
+                updateButton.Visibility = Visibility.Visible;
+                tray.ShowMessage("Update available", "Network Toggle " + version + " is ready. Click here to download it.");
+            }
+            else if (userAsked)
+            {
+                tray.ShowMessage("Network Toggle",
+                    result.Error ?? "You have the latest version (v" + Updates.Display(Updates.Current) + ").");
+            }
         }
     }
 }
