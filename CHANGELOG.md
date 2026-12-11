@@ -4,6 +4,10 @@ Notable changes to this project are listed here. Versions follow [Semantic Versi
 
 ## [Unreleased]
 
+### Changed
+
+- The update check uses the repository's new name, Network-Toggle, instead of relying on GitHub's redirect
+
 ## [1.1.0]
 
 ### Added

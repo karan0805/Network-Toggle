@@ -15,7 +15,7 @@ namespace NetworkToggle
 
     static class Updates
     {
-        const string Repository = "karan0805/network-toggle";
+        const string Repository = "karan0805/Network-Toggle";
         const string LatestReleaseApi = "https://api.github.com/repos/" + Repository + "/releases/latest";
         const string ReleasesPage = "https://github.com/" + Repository + "/releases/latest";
         const int TimeoutMilliseconds = 10000;
