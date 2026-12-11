@@ -281,7 +281,9 @@ namespace NetworkToggle
             {
                 bool isActive = row.Link.Id == activeId;
                 row.State.Text = StateText(row.Link, isActive);
-                row.Button.IsEnabled = !switching && !isActive;
+                // The row in use stays clickable: Windows may have picked it on its own,
+                // and clicking it locks it in for both IPv4 and IPv6.
+                row.Button.IsEnabled = !switching;
             }
 
             if (switching) return;

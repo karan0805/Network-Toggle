@@ -47,7 +47,7 @@ Network Toggle checks GitHub for a newer release each time it starts, and whenev
 
 ## How it works
 
-Windows gives each connection a priority number called a metric, and the lowest number wins. The app sets the chosen connection to metric 1 and all the others to 50. If the chosen connection has no IPv6, as is common with USB tethering, the other connections stop using their IPv6 routes too, so that IPv6 sites don't bypass your choice. The app sets IPv4 and IPv6 separately and saves both in Windows, so your choice stays in place after you close the app or restart. **Restore Windows default** turns automatic metrics back on.
+Windows gives each connection a priority number called a metric, and the lowest number wins. The app sets the chosen connection to metric 1 and all the others to 1000, well above the extra route metric some networks add. If the chosen connection has no IPv6, as is common with USB tethering, the other connections stop using their IPv6 routes too, so that IPv6 sites don't bypass your choice. Their IPv6 routes come back as soon as you choose one of them again. The app sets IPv4 and IPv6 separately and saves both in Windows, so your choice stays in place after you close the app or restart. **Restore Windows default** turns automatic metrics back on.
 
 ## Good to know
 

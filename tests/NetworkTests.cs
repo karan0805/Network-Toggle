@@ -64,7 +64,7 @@ namespace NetworkToggle
 
             string withIPv6 = Network.PriorityScript("Wi-Fi", new[] { "Ethernet" }, true);
             CheckMetric("Chosen adapter gets the top priority", withIPv6, "'Wi-Fi'", 1);
-            CheckMetric("Other adapters go on standby", withIPv6, "'Ethernet'", 50);
+            CheckMetric("Other adapters go on standby", withIPv6, "'Ethernet'", 1000);
             CheckSets("Chosen adapter keeps its IPv6 route", withIPv6, "'Wi-Fi'", "IPv6", "-IgnoreDefaultRoutes Disabled");
             CheckSets("Others keep their IPv6 route when the choice has IPv6", withIPv6, "'Ethernet'", "IPv6", "-IgnoreDefaultRoutes Disabled");
             Check("No IPv6 route is removed when the choice has IPv6", false, withIPv6.Contains("Remove-NetRoute"));
@@ -75,6 +75,15 @@ namespace NetworkToggle
             CheckSets("Others ignore IPv6 routes when the choice has none", ipv4Only, "'Ethernet'", "IPv6", "-IgnoreDefaultRoutes Enabled");
             Check("Others lose their current IPv6 route when the choice has none", true,
                 ipv4Only.Contains("Remove-NetRoute -InterfaceAlias 'Ethernet' -DestinationPrefix '::/0' -Confirm:$false -ErrorAction SilentlyContinue;"));
+            int saved = ipv4Only.IndexOf("Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\NetworkToggle\\IPv6Gateways' -Name 'Ethernet' -Value $route.NextHop");
+            Check("A dropped IPv6 gateway is saved before the route is removed", true,
+                saved >= 0 && saved < ipv4Only.IndexOf("Remove-NetRoute"));
+            Check("A saved IPv6 gateway is put back when IPv6 is used again", true,
+                withIPv6.Contains("New-NetRoute -InterfaceAlias 'Ethernet' -DestinationPrefix '::/0' -NextHop $hop -PolicyStore ActiveStore -ValidLifetime (New-TimeSpan -Minutes 30)"));
+            Check("A put-back gateway is forgotten", true,
+                withIPv6.Contains("Remove-ItemProperty -Path 'HKLM:\\SOFTWARE\\NetworkToggle\\IPv6Gateways' -Name 'Ethernet'"));
+            Check("Restore puts saved IPv6 gateways back", true,
+                Network.RestoreScript(new[] { "Ethernet" }).Contains("New-NetRoute -InterfaceAlias 'Ethernet' -DestinationPrefix '::/0' -NextHop $hop"));
 
             CheckMetric("Apostrophes in adapter names are escaped",
                 Network.PriorityScript("Sam's LAN", new string[0], true), "'Sam''s LAN'", 1);

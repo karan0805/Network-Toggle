@@ -29,7 +29,11 @@ namespace NetworkToggle
     {
         const string TestAddress = "1.1.1.1";
         const int PreferredMetric = 1;
-        const int StandbyMetric = 50;
+        // Windows adds each route's own metric to the interface metric, and a gateway can carry 50 or
+        // more, so standby connections need a value well above any route metric to stay behind.
+        const int StandbyMetric = 1000;
+        const string SavedGatewaysKey = @"HKLM:\SOFTWARE\NetworkToggle\IPv6Gateways";
+        const int RestoredRouteMinutes = 30;
         const int MaxLinks = 5;
 
         static readonly string[] PolicyStores = { "ActiveStore", "PersistentStore" };
@@ -187,15 +191,30 @@ namespace NetworkToggle
             return script.ToString();
         }
 
+        // Windows only brings a removed IPv6 route back when the router next announces itself, which
+        // can take many minutes. So the route's gateway is saved when it is dropped and put back here.
+        // The restored route expires, so the router's own announcements take over and a stale gateway can't linger.
         static string UseIPv6DefaultRoute(string alias)
         {
-            return SetInterface(alias, "IPv6", "-IgnoreDefaultRoutes Disabled");
+            string name = Quote(alias);
+            return SetInterface(alias, "IPv6", "-IgnoreDefaultRoutes Disabled")
+                + "$hop = (Get-ItemProperty -Path '" + SavedGatewaysKey + "' -Name " + name + " -ErrorAction SilentlyContinue)." + name + ";"
+                + "if ($hop -and -not (Get-NetRoute -InterfaceAlias " + name + " -DestinationPrefix '::/0' -ErrorAction SilentlyContinue)"
+                + " -and (Get-NetIPInterface -InterfaceAlias " + name + " -AddressFamily IPv6 -ErrorAction SilentlyContinue).ConnectionState -eq 'Connected')"
+                + " { New-NetRoute -InterfaceAlias " + name + " -DestinationPrefix '::/0' -NextHop $hop -PolicyStore ActiveStore"
+                + " -ValidLifetime (New-TimeSpan -Minutes " + RestoredRouteMinutes + ") -PreferredLifetime (New-TimeSpan -Minutes " + RestoredRouteMinutes + ")"
+                + " -ErrorAction SilentlyContinue | Out-Null };"
+                + "if ($hop) { Remove-ItemProperty -Path '" + SavedGatewaysKey + "' -Name " + name + " -ErrorAction SilentlyContinue };";
         }
 
         static string DropIPv6DefaultRoute(string alias)
         {
+            string name = Quote(alias);
             return SetInterface(alias, "IPv6", "-IgnoreDefaultRoutes Enabled")
-                + "Remove-NetRoute -InterfaceAlias " + Quote(alias)
+                + "$route = Get-NetRoute -InterfaceAlias " + name + " -DestinationPrefix '::/0' -ErrorAction SilentlyContinue | Select-Object -First 1;"
+                + "if ($route) { New-Item -Path '" + SavedGatewaysKey + "' -Force | Out-Null;"
+                + " Set-ItemProperty -Path '" + SavedGatewaysKey + "' -Name " + name + " -Value $route.NextHop };"
+                + "Remove-NetRoute -InterfaceAlias " + name
                 + " -DestinationPrefix '::/0' -Confirm:$false -ErrorAction SilentlyContinue;";
         }
 
